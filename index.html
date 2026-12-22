@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Oscilador Amortiguado Forzado</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --sage:       #7a9e7e;
+  --sage-light: #b5ceb8;
+  --sage-pale:  #e8f0e9;
+  --teal:       #4a8c8c;
+  --teal-light: #a8d0d0;
+  --teal-pale:  #e4f2f2;
+  --sky:        #6a9bb5;
+  --sky-pale:   #e6f0f6;
+  --sand:       #c8b89a;
+  --sand-pale:  #f5f0e8;
+  --lavender:   #8a85b5;
+  --lav-pale:   #eeecf8;
+  --rose:       #b57a85;
+  --rose-pale:  #f5e8ea;
+  --cream:      #faf8f4;
+  --text:       #2d3a2e;
+  --text-mid:   #4a5e4c;
+  --text-soft:  #7a8f7c;
+  --border:     #c8d8ca;
+  --white:      #ffffff;
+  --shadow:     rgba(74,140,140,0.10);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:'DM Sans',sans-serif;font-weight:300;
+  background:var(--cream);color:var(--text);min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% 10%,rgba(181,206,184,0.35) 0%,transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%,rgba(168,208,208,0.30) 0%,transparent 55%),
+    radial-gradient(ellipse 50% 60% at 60% 30%,rgba(200,184,154,0.18) 0%,transparent 50%);
+}
+header{text-align:center;padding:52px 24px 36px;}
+header .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin-bottom:12px;font-weight:500;}
+header h1{font-family:'Lora',serif;font-size:clamp(26px,4vw,40px);font-weight:600;color:var(--text);line-height:1.25;}
+header .tagline{margin-top:10px;font-size:15px;color:var(--text-soft);font-style:italic;font-family:'Lora',serif;}
+.header-line{width:60px;height:2px;background:linear-gradient(90deg,var(--sage),var(--teal));margin:20px auto 0;border-radius:2px;}
+.container{max-width:920px;margin:0 auto;padding:0 24px 80px;}
+
+/* CARDS */
+.card{background:var(--white);border:1px solid var(--border);border-radius:20px;padding:32px 36px;margin-bottom:28px;box-shadow:0 4px 24px var(--shadow);transition:box-shadow .3s;}
+.card:hover{box-shadow:0 8px 36px rgba(74,140,140,.14);}
+.card-header{display:flex;align-items:center;gap:14px;margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.card-number{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;flex-shrink:0;}
+.card-number.sage  {background:var(--sage-pale); color:var(--sage);}
+.card-number.teal  {background:var(--teal-pale); color:var(--teal);}
+.card-number.sky   {background:var(--sky-pale);  color:var(--sky);}
+.card-number.sand  {background:var(--sand-pale); color:#8a6a3a;}
+.card-number.lav   {background:var(--lav-pale);  color:var(--lavender);}
+.card-number.rose  {background:var(--rose-pale); color:var(--rose);}
+.card h2{font-family:'Lora',serif;font-size:19px;font-weight:600;color:var(--text);}
+
+/* EQ BOXES */
+.eq-box{background:var(--sage-pale);border-left:3px solid var(--sage);border-radius:0 10px 10px 0;padding:14px 20px;margin:16px 0;font-size:15px;}
+.eq-box.user-eq{background:#fff8f0;border-left:3px solid #c8703a;font-size:16px;}
+
+/* DEFINITION GRID */
+.def-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;}
+.def-item{background:var(--teal-pale);border-radius:10px;padding:10px 14px;font-size:13.5px;color:var(--text-mid);}
+.def-item b{color:var(--teal);font-weight:500;}
+
+/* CHIPS */
+.chip-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.chip{padding:7px 16px;border-radius:30px;font-size:13px;font-weight:400;}
+.chip.sub  {background:var(--sage-pale); color:var(--sage);     border:1px solid var(--sage-light);}
+.chip.crit {background:var(--sand-pale); color:#8a6a3a;          border:1px solid var(--sand);}
+.chip.sobre{background:var(--lav-pale);  color:var(--lavender);  border:1px solid #c0bcdf;}
+
+/* SIMULATOR INPUTS */
+.sim-section-label{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft);margin:18px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:4px;}
+.sim-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:4px;}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text-soft);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;}
+.field input{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--text);background:var(--cream);transition:border-color .2s,box-shadow .2s;outline:none;}
+.field input:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(74,140,140,.12);}
+
+/* USER EQUATION DISPLAY */
+#eq-usuario-box{display:none;background:#fff8f0;border:1.5px solid #e0a060;border-radius:14px;padding:18px 22px;margin:18px 0 0;text-align:center;}
+#eq-usuario-box .eq-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#c8703a;margin-bottom:8px;font-weight:500;}
+
+/* BUTTON */
+.btn-calc{width:100%;padding:14px;background:linear-gradient(135deg,var(--sage) 0%,var(--teal) 100%);color:white;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer;letter-spacing:.03em;transition:opacity .2s,transform .15s;margin-top:16px;}
+.btn-calc:hover{opacity:.92;transform:translateY(-1px);}
+.btn-calc:active{transform:translateY(0);}
+
+/* BADGES */
+#resultado{display:none;margin-top:22px;}
+.res-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;}
+.res-badge{padding:8px 18px;border-radius:30px;font-size:13px;font-weight:500;}
+.res-badge.tipo-sub  {background:var(--sage-pale); color:var(--sage);     border:1px solid var(--sage-light);}
+.res-badge.tipo-crit {background:var(--sand-pale); color:#8a6a3a;          border:1px solid var(--sand);}
+.res-badge.tipo-sobre{background:var(--lav-pale);  color:var(--lavender);  border:1px solid #c0bcdf;}
+.res-badge.val       {background:var(--teal-pale); color:var(--teal);     border:1px solid var(--teal-light);}
+
+/* CHARTS */
+.chart-wrap{margin-top:20px;background:var(--cream);border:1px solid var(--border);border-radius:14px;padding:20px;}
+.chart-title{font-family:'Lora',serif;font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;}
+.chart-subtitle{font-size:13px;color:var(--text-soft);font-style:italic;margin-bottom:14px;line-height:1.6;}
+.chart-explanation{margin-top:14px;padding:14px 16px;background:var(--sage-pale);border-radius:10px;font-size:13px;color:var(--text-mid);line-height:1.75;}
+.chart-explanation b{color:var(--teal);}
+
+/* PASOS */
+#solucion-pasos{display:none;margin-top:0;}
+.paso{position:relative;padding:20px 22px 20px 52px;margin-bottom:14px;border-radius:14px;border:1px solid var(--border);background:var(--white);transition:box-shadow .2s;}
+.paso:hover{box-shadow:0 4px 18px var(--shadow);}
+.paso-num{position:absolute;left:16px;top:20px;width:24px;height:24px;border-radius:50%;background:var(--teal);color:white;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;}
+.paso h4{font-family:'Lora',serif;font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;}
+.paso p,.paso li{font-size:14px;color:var(--text-mid);line-height:1.75;}
+.paso .eq-inner{background:var(--teal-pale);border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:10px 16px;margin:10px 0;font-size:14px;}
+.paso .eq-inner.sage{background:var(--sage-pale);border-left-color:var(--sage);}
+.paso .eq-inner.lav {background:var(--lav-pale); border-left-color:var(--lavender);}
+.paso .eq-inner.sand{background:var(--sand-pale);border-left-color:var(--sand);}
+.paso .eq-inner.rose{background:var(--rose-pale);border-left-color:var(--rose);}
+.paso .num-result{display:inline-block;background:var(--teal);color:white;border-radius:6px;padding:2px 10px;font-size:13px;font-weight:500;margin:2px 0;}
+
+/* CI HIGHLIGHT */
+.ci-box{display:flex;gap:12px;margin:14px 0;}
+.ci-pill{flex:1;text-align:center;padding:12px;border-radius:12px;font-size:13px;}
+.ci-pill.pos{background:var(--sky-pale); border:1px solid #a0c4d8;color:var(--sky);}
+.ci-pill.vel{background:var(--rose-pale);border:1px solid #d4a0a8;color:var(--rose);}
+.ci-pill b{display:block;font-size:18px;font-weight:500;margin-bottom:2px;}
+
+footer{text-align:center;padding:32px 24px;font-size:12px;color:var(--text-soft);border-top:1px solid var(--border);margin-top:20px;}
+
+/* ── ENERGY SECTION ── */
+.card-number.energy-num{background:linear-gradient(135deg,var(--teal-pale),var(--sage-pale));color:var(--teal);font-size:16px;width:38px;height:38px;}
+.energy-block{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid var(--border);}
+.energy-block:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.energy-block-title{font-family:'Lora',serif;font-size:15px;font-weight:600;color:var(--text);margin-bottom:12px;}
+.energy-p{font-size:14px;color:var(--text-mid);line-height:1.75;margin-bottom:8px;}
+.energy-two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+.energy-pill{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;font-size:13px;line-height:1.6;color:var(--text-mid);}
+.energy-pill.kin   {background:var(--sky-pale); border:1px solid #a0c4d8;}
+.energy-pill.pot   {background:var(--sage-pale);border:1px solid var(--sage-light);}
+.energy-pill.inject{background:#f0faf0;          border:1px solid #9fcfa0;}
+.energy-pill.dissip{background:var(--rose-pale); border:1px solid #d4a0a8;}
+.energy-pill b{display:block;font-weight:500;color:var(--text);margin-bottom:2px;}
+.energy-pill-icon{font-size:18px;flex-shrink:0;margin-top:2px;}
+.energy-cases{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.energy-case{border-radius:12px;padding:16px 18px;font-size:13px;color:var(--text-mid);line-height:1.65;}
+.energy-case.blue {background:var(--sky-pale); border:1px solid #a0c4d8;}
+.energy-case.green{background:#f0faf0;          border:1px solid #9fcfa0;}
+.energy-case-head{font-family:'Lora',serif;font-size:14px;font-weight:600;color:var(--text);margin-bottom:8px;}
+.energy-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px;}
+.energy-kpi{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center;}
+.energy-kpi .ek-label{font-size:11px;color:var(--text-soft);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;}
+.energy-kpi .ek-val{font-size:18px;font-weight:500;color:var(--teal);}
+.energy-kpi .ek-unit{font-size:11px;color:var(--text-soft);margin-top:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Ecuaciones Diferenciales Ordinarias</div>
+  <h1>Oscilador Amortiguado Forzado</h1>
+  <p class="tagline">Simulación interactiva · Solución analítica completa · Velocidad y aceleración</p>
+  <div class="header-line"></div>
+</header>
+
+<div class="container">
+
+<!-- 1. MODELO -->
+<div class="card">
+  <div class="card-header"><div class="card-number sage">1</div><h2>Modelo Matemático</h2></div>
+  <p style="font-size:14px;color:var(--text-mid);margin-bottom:12px;">El sistema masa-resorte amortiguado forzado está gobernado por:</p>
+  <div class="eq-box">\[ m x'' + b x' + kx = F_0 \sin(\Omega t) \]</div>
+  <div class="def-grid">
+    <div class="def-item"><b>m</b> — masa del sistema</div>
+    <div class="def-item"><b>b</b> — coeficiente de amortiguamiento</div>
+    <div class="def-item"><b>k</b> — constante del resorte</div>
+    <div class="def-item"><b>F₀</b> — amplitud de la fuerza externa</div>
+    <div class="def-item"><b>Ω</b> — frecuencia de la fuerza externa</div>
+    <div class="def-item"><b>x(t)</b> — desplazamiento en el tiempo</div>
+  </div>
+  <p style="font-size:14px;color:var(--text-mid);margin:14px 0 8px;">Parámetros canónicos:</p>
+  <div class="eq-box">\[ \gamma = \frac{b}{2m}, \qquad \omega_0 = \sqrt{\frac{k}{m}} \]</div>
+  <div class="eq-box">\[ x'' + 2\gamma x' + \omega_0^2 x = \frac{F_0}{m}\sin(\Omega t) \]</div>
+</div>
+
+<!-- 2. CLASIFICACIÓN -->
+<div class="card">
+  <div class="card-header"><div class="card-number teal">2</div><h2>Clasificación del Sistema</h2></div>
+  <p style="font-size:14px;color:var(--text-mid);margin-bottom:14px;">La respuesta depende de la relación entre \(\gamma\) y \(\omega_0\):</p>
+  <div class="chip-row">
+    <div class="chip sub">Subamortiguado &nbsp;\(\gamma^2 < \omega_0^2\)</div>
+    <div class="chip crit">Amortiguamiento crítico &nbsp;\(\gamma^2 = \omega_0^2\)</div>
+    <div class="chip sobre">Sobreamortiguado &nbsp;\(\gamma^2 > \omega_0^2\)</div>
+  </div>
+</div>
+
+<!-- 3. SOLUCIÓN -->
+<div class="card">
+  <div class="card-header"><div class="card-number sky">3</div><h2>Solución General</h2></div>
+  <p style="font-size:14px;color:var(--text-mid);margin-bottom:12px;">La solución completa es superposición de transitorio y estacionario:</p>
+  <div class="eq-box">\[ x(t) = x_h(t) + x_p(t) \]</div>
+  <div class="eq-box">\[ x_p(t) = A\sin(\Omega t - \varphi), \quad A = \frac{F_0/m}{\sqrt{(\omega_0^2-\Omega^2)^2+(2\gamma\Omega)^2}}, \quad \varphi = \arctan\!\left(\frac{2\gamma\Omega}{\omega_0^2-\Omega^2}\right) \]</div>
+</div>
+
+<!-- 4. SIMULADOR -->
+<div class="card">
+  <div class="card-header"><div class="card-number sand">4</div><h2>Simulador Interactivo</h2></div>
+
+  <div class="sim-section-label">Parámetros del sistema</div>
+  <div class="sim-grid">
+    <div class="field"><label>Masa m</label><input id="m" value="2" type="number" step="any" oninput="actualizarEcuacion()"></div>
+    <div class="field"><label>Amortiguamiento b</label><input id="b" value="1" type="number" step="any" oninput="actualizarEcuacion()"></div>
+    <div class="field"><label>Constante del resorte k</label><input id="k" value="18" type="number" step="any" oninput="actualizarEcuacion()"></div>
+  </div>
+
+  <div class="sim-section-label">Fuerza externa</div>
+  <div class="sim-grid">
+    <div class="field"><label>Amplitud F₀</label><input id="F0" value="6" type="number" step="any" oninput="actualizarEcuacion()"></div>
+    <div class="field"><label>Frecuencia Ω (rad/s)</label><input id="Omega" value="2.8" type="number" step="any" oninput="actualizarEcuacion()"></div>
+  </div>
+
+  <div class="sim-section-label">Condiciones iniciales</div>
+  <div class="sim-grid">
+    <div class="field"><label>Posición inicial x(0)</label><input id="x0" value="0" type="number" step="any"></div>
+    <div class="field"><label>Velocidad inicial x'(0)</label><input id="v0" value="0" type="number" step="any"></div>
+  </div>
+
+  <!-- Ecuación con parámetros del usuario -->
+  <div id="eq-usuario-box">
+    <div class="eq-label">Ecuación diferencial con sus parámetros</div>
+    <div id="eq-usuario-tex"></div>
+  </div>
+
+  <button class="btn-calc" onclick="calcular()">Calcular solución completa</button>
+
+  <div id="resultado">
+    <div class="res-row" id="badges-row"></div>
+    <div class="ci-box">
+      <div class="ci-pill pos"><b id="ci-x0-val">0</b>x(0) — posición inicial</div>
+      <div class="ci-pill vel"><b id="ci-v0-val">0</b>x'(0) — velocidad inicial</div>
+    </div>
+  </div>
+
+  <!-- GRÁFICAS -->
+  <div id="graficas" style="display:none;">
+
+    <div class="chart-wrap">
+      <div class="chart-title">Desplazamiento x(t)</div>
+      <div class="chart-subtitle">Posición del sistema en función del tiempo — incluye transitorio y régimen estacionario</div>
+      <canvas id="grafica1" height="90"></canvas>
+      <div class="chart-explanation" id="exp-despl"></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Velocidad v(t) = x'(t)</div>
+      <div class="chart-subtitle">Primera derivada del desplazamiento — indica qué tan rápido y en qué dirección se mueve la masa</div>
+      <canvas id="grafica-vel" height="90"></canvas>
+      <div class="chart-explanation" id="exp-vel"></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Aceleración a(t) = x''(t)</div>
+      <div class="chart-subtitle">Segunda derivada del desplazamiento — proporcional a la fuerza neta sobre la masa por la Segunda Ley de Newton</div>
+      <canvas id="grafica-acel" height="90"></canvas>
+      <div class="chart-explanation" id="exp-acel"></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Curva de resonancia A(Ω)</div>
+      <div class="chart-subtitle">Amplitud de la respuesta estacionaria en función de la frecuencia forzante — muestra el pico de resonancia</div>
+      <canvas id="grafica2" height="90"></canvas>
+      <div class="chart-explanation" id="exp-res"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 5. SOLUCIÓN PASO A PASO -->
+<div id="solucion-pasos">
+  <div class="card">
+    <div class="card-header"><div class="card-number lav">5</div><h2>Solución Analítica Paso a Paso</h2></div>
+    <div id="pasos-contenido"></div>
+  </div>
+</div>
+
+<!-- 6. ANÁLISIS DE ENERGÍA -->
+<div id="seccion-energia" style="display:none;">
+<div class="card">
+  <div class="card-header"><div class="card-number energy-num">⚡</div><h2>Análisis de la Energía del Oscilador</h2></div>
+
+  <!-- 6.1 Teoría -->
+  <div class="energy-block">
+    <div class="energy-block-title">1. Energía mecánica total</div>
+    <p class="energy-p">La energía total del sistema es la suma de energía cinética y potencial:</p>
+    <div class="eq-box">\[ E(t) = \frac{1}{2}m\dot{x}^2 + \frac{1}{2}kx^2 \]</div>
+    <div class="energy-two-col">
+      <div class="energy-pill kin">
+        <div class="energy-pill-icon">▶</div>
+        <div><b>Energía cinética</b><br><span>\(\frac{1}{2}m\dot{x}^2\)</span> — depende de la velocidad</div>
+      </div>
+      <div class="energy-pill pot">
+        <div class="energy-pill-icon">⬆</div>
+        <div><b>Energía potencial</b><br><span>\(\frac{1}{2}kx^2\)</span> — depende del desplazamiento</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="energy-block">
+    <div class="energy-block-title">2. Tasa de cambio de la energía</div>
+    <p class="energy-p">Derivando E(t) respecto al tiempo y sustituyendo la EDO:</p>
+    <div class="eq-box">\[ \frac{dE}{dt} = \dot{x}(m\ddot{x}+kx) = \dot{x}\bigl[F_0\sin(\Omega t)-b\dot{x}\bigr] \]</div>
+    <div class="eq-box" style="background:var(--teal-pale);border-left-color:var(--teal);">
+      \[ \frac{dE}{dt} = \underbrace{F_0\dot{x}\sin(\Omega t)}_{\text{potencia inyectada}} \;-\; \underbrace{b\dot{x}^2}_{\text{potencia disipada}} \]
+    </div>
+    <div class="energy-two-col" style="margin-top:12px;">
+      <div class="energy-pill inject">
+        <div class="energy-pill-icon">🟢</div>
+        <div><b>Potencia entrada</b><br>P<sub>entrada</sub> = F₀·ẋ·sin(Ωt)<br><span>Puede ser ± según fase</span></div>
+      </div>
+      <div class="energy-pill dissip">
+        <div class="energy-pill-icon">🔴</div>
+        <div><b>Potencia disipada</b><br>P<sub>diss</sub> = b·ẋ²<br><span>Siempre ≥ 0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="energy-block">
+    <div class="energy-block-title">3. Casos importantes</div>
+    <div class="energy-cases">
+      <div class="energy-case blue">
+        <div class="energy-case-head">Sin fuerza externa (F₀ = 0)</div>
+        <div>\[\frac{dE}{dt}=-b\dot{x}^2\leq 0\quad\Rightarrow\quad E(t)\propto e^{-2\gamma t},\quad A(t)\propto e^{-\gamma t}\]</div>
+        <p>La energía decrece monotónicamente — el sistema disipa toda su energía.</p>
+      </div>
+      <div class="energy-case green">
+        <div class="energy-case-head">Estado estacionario (forzado)</div>
+        <div>\[\left\langle\frac{dE}{dt}\right\rangle=0\quad\Rightarrow\quad \langle F_0\dot{x}\sin(\Omega t)\rangle = \langle b\dot{x}^2\rangle\]</div>
+        <p>La energía inyectada iguala exactamente la disipada — amplitud constante.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="energy-block">
+    <div class="energy-block-title">4. Relación energía–amplitud en estado estacionario</div>
+    <div class="eq-box">\[ E_{est} \propto A^2, \qquad A = \frac{F_0/m}{\sqrt{(\omega_0^2-\Omega^2)^2+(2\gamma\Omega)^2}} \]</div>
+  </div>
+
+  <!-- 6.2 Resultados numéricos del sistema actual -->
+  <div class="energy-block" style="background:var(--cream);border-radius:14px;padding:20px 22px;margin-top:8px;">
+    <div class="energy-block-title" style="margin-top:0;">5. Resultados numéricos — sistema calculado</div>
+    <div id="energia-kpis" class="energy-kpi-grid"></div>
+  </div>
+
+  <!-- 6.3 Gráficas de energía -->
+  <div class="chart-wrap" style="margin-top:20px;">
+    <div class="chart-title">Energía cinética, potencial y total E(t)</div>
+    <div class="chart-subtitle">Evolución temporal de los tres componentes energéticos del oscilador</div>
+    <canvas id="grafica-energia" height="100"></canvas>
+    <div class="chart-explanation" id="exp-energia"></div>
+  </div>
+
+  <div class="chart-wrap" style="margin-top:16px;">
+    <div class="chart-title">Potencias: inyectada P<sub>entrada</sub>(t) y disipada P<sub>diss</sub>(t)</div>
+    <div class="chart-subtitle">Balance instantáneo de potencia — la diferencia es dE/dt</div>
+    <canvas id="grafica-potencia" height="100"></canvas>
+    <div class="chart-explanation" id="exp-potencia"></div>
+  </div>
+
+  <div class="chart-wrap" style="margin-top:16px;">
+    <div class="chart-title">Energía estacionaria E<sub>est</sub>(Ω) vs frecuencia forzante</div>
+    <div class="chart-subtitle">Relación E ∝ A²(Ω) — el pico muestra la frecuencia de máxima energía absorbida</div>
+    <canvas id="grafica-energia-amp" height="100"></canvas>
+    <div class="chart-explanation" id="exp-energia-amp"></div>
+  </div>
+
+</div>
+</div>
+</div><!-- /container -->
+<footer>Oscilador Amortiguado Forzado · Simulación con condiciones iniciales arbitrarias · Análisis energético completo</footer>
+
+<script>
+let chart1=null, chart2=null, chartVel=null, chartAcel=null;
+function fmt(v,d=4){return Number(v).toFixed(d);}
+
+// ══════════════════════════════════════════════════════════════
+//  DETECCIÓN DEL RÉGIMEN FÍSICO — 6 CASOS POSIBLES
+//  Caso 1: Oscilador armónico simple        b=0, F0=0
+//  Caso 2: Oscilador armónico forzado       b=0, F0>0, Ω≠ω₀
+//  Caso 3: Resonancia pura                  b=0, F0>0, Ω=ω₀
+//  Caso 4: Amortiguado libre               b>0, F0=0
+//  Caso 5: Amortiguado forzado (general)   b>0, F0>0
+//  Caso 6: Resonancia amortiguada (cerca)  b>0, F0>0, Ω≈Ωres
+// ══════════════════════════════════════════════════════════════
+function detectarRegimen(b, F0, Omega, w0, gamma){
+  const esLibre    = Math.abs(F0) < 1e-12;
+  const esNoAmort  = Math.abs(b)  < 1e-12;
+  const esResonancia = esNoAmort && !esLibre && Math.abs(Omega - w0) < 1e-6;
+  const OmRes = Math.sqrt(Math.max(0, w0*w0 - 2*gamma*gamma));
+  const cercaRes = !esNoAmort && !esLibre && Math.abs(Omega - OmRes) < 0.3;
+
+  if(esNoAmort && esLibre)   return {cod:"OAS", nombre:"Oscilador Armónico Simple",         badge:"tipo-sub",  color:"#7a9e7e"};
+  if(esResonancia)           return {cod:"RES_PURA", nombre:"Resonancia Pura (b=0, Ω=ω₀)", badge:"tipo-sobre", color:"#b57a85"};
+  if(esNoAmort && !esLibre)  return {cod:"OAF", nombre:"Oscilador Armónico Forzado",        badge:"tipo-sub",  color:"#6a9bb5"};
+  if(esLibre)                return {cod:"AMORT_LIBRE", nombre:"Oscilador Amortiguado Libre (sin fuerza)", badge:"tipo-crit", color:"#c8b89a"};
+  if(cercaRes)               return {cod:"CERCA_RES", nombre:"Cercano a Resonancia Amortiguada", badge:"tipo-sobre", color:"#8a85b5"};
+  return                            {cod:"AMORT_FORZ", nombre:"Oscilador Amortiguado Forzado",  badge:"tipo-sub",  color:"#4a8c8c"};
+}
+
+// ── Muestra la EDO con los parámetros actuales en tiempo real ──
+function actualizarEcuacion(){
+  const m  = parseFloat(document.getElementById("m").value)  || 0;
+  const b  = parseFloat(document.getElementById("b").value)  || 0;
+  const k  = parseFloat(document.getElementById("k").value)  || 0;
+  const F0 = parseFloat(document.getElementById("F0").value) || 0;
+  const Om = parseFloat(document.getElementById("Omega").value) || 0;
+  if(!m) return;
+  const box = document.getElementById("eq-usuario-box");
+  const tex = document.getElementById("eq-usuario-tex");
+  box.style.display = "block";
+  const mTerm = m===1 ? "" : `${m}`;
+  const bTerm = Math.abs(b)<1e-12 ? "" : (b===1 ? "+ x'" : `+ ${b}x'`);
+  const kTerm = k===0 ? "" : (k===1 ? "+ x" : `+ ${k}x`);
+  const fTerm = Math.abs(F0)<1e-12 ? "0" : `${F0}\\sin(${Om}\\,t)`;
+  tex.innerHTML = `\\[ ${mTerm}x'' ${bTerm} ${kTerm} = ${fTerm} \\]`;
+  if(window.MathJax) MathJax.typesetPromise([tex]);
+}
+
+// ── Evalúa la solución homogénea y sus derivadas según clasificación ──
+function evalHomogenea(ti, tipo, gamma, w0, disc, C1h, C2h){
+  let xh=0, xhp=0, xhpp=0;
+  if(tipo==="Armónico" || tipo==="OAS_forzado"){
+    // b=0 → γ=0 → x_h = C1·cos(w0·t) + C2·sin(w0·t)
+    xh   =  C1h*Math.cos(w0*ti) + C2h*Math.sin(w0*ti);
+    xhp  = -C1h*w0*Math.sin(w0*ti) + C2h*w0*Math.cos(w0*ti);
+    xhpp = -C1h*w0*w0*Math.cos(w0*ti) - C2h*w0*w0*Math.sin(w0*ti);
+  } else if(tipo==="Subamortiguado"){
+    const wd=Math.sqrt(Math.max(0, w0*w0-gamma*gamma));
+    const eg=Math.exp(-gamma*ti);
+    xh   = eg*(C1h*Math.cos(wd*ti)+C2h*Math.sin(wd*ti));
+    xhp  = -gamma*xh+eg*(-C1h*wd*Math.sin(wd*ti)+C2h*wd*Math.cos(wd*ti));
+    xhpp = -gamma*xhp+eg*(-gamma*(-C1h*wd*Math.sin(wd*ti)+C2h*wd*Math.cos(wd*ti))
+           +(-C1h*wd*wd*Math.cos(wd*ti)-C2h*wd*wd*Math.sin(wd*ti)));
+  } else if(tipo==="Crítico"){
+    const eg=Math.exp(-gamma*ti);
+    xh   = eg*(C1h+C2h*ti);
+    xhp  = eg*(-gamma*(C1h+C2h*ti)+C2h);
+    xhpp = eg*(gamma*gamma*(C1h+C2h*ti)-2*gamma*C2h);
+  } else { // Sobreamortiguado
+    const r1=-gamma+Math.sqrt(disc), r2=-gamma-Math.sqrt(disc);
+    xh   = C1h*Math.exp(r1*ti)+C2h*Math.exp(r2*ti);
+    xhp  = C1h*r1*Math.exp(r1*ti)+C2h*r2*Math.exp(r2*ti);
+    xhpp = C1h*r1*r1*Math.exp(r1*ti)+C2h*r2*r2*Math.exp(r2*ti);
+  }
+  return {xh, xhp, xhpp};
+}
+
+// ── Evalúa la solución particular y sus derivadas según régimen ──
+function evalParticular(ti, regCod, A, phi, Omega, w0, F0, m){
+  if(regCod==="OAS" || regCod==="AMORT_LIBRE"){
+    // Sin fuerza → xp = 0
+    return {xp:0, xpp:0, xppp:0};
+  }
+  if(regCod==="RES_PURA"){
+    // Resonancia pura: x_p = -(F0/m)/(2w0) · t · cos(w0·t)
+    const C = -(F0/m)/(2*w0);
+    const xp   = C*ti*Math.cos(w0*ti);
+    const xpp  = C*(Math.cos(w0*ti)-w0*ti*Math.sin(w0*ti));
+    const xppp = C*(-2*w0*Math.sin(w0*ti)-w0*w0*ti*Math.cos(w0*ti));
+    return {xp, xpp, xppp};
+  }
+  // Caso general (forzado con o sin amortiguamiento, Ω≠ω₀)
+  const xp   =  A*Math.sin(Omega*ti-phi);
+  const xpp  =  A*Omega*Math.cos(Omega*ti-phi);
+  const xppp = -A*Omega*Omega*Math.sin(Omega*ti-phi);
+  return {xp, xpp, xppp};
+}
+
+// ── Calcula constantes C1h, C2h según tipo homogéneo y CI ──
+function calcConstantes(tipoHom, x0, v0, xp0, xpp0, gamma, w0, disc){
+  const rhs_x = x0 - xp0;
+  const rhs_v = v0 - xpp0;
+  let C1h=0, C2h=0;
+  if(tipoHom==="Armónico" || tipoHom==="OAS_forzado"){
+    C1h = rhs_x;
+    C2h = rhs_v / w0;
+  } else if(tipoHom==="Subamortiguado"){
+    const wd=Math.sqrt(Math.max(0, w0*w0-gamma*gamma));
+    C1h = rhs_x;
+    C2h = (rhs_v + gamma*C1h)/wd;
+  } else if(tipoHom==="Crítico"){
+    C1h = rhs_x;
+    C2h = rhs_v + gamma*C1h;
+  } else {
+    const r1=-gamma+Math.sqrt(disc), r2=-gamma-Math.sqrt(disc);
+    C1h = (rhs_x*r2 - rhs_v)/(r2-r1);
+    C2h = rhs_x - C1h;
+  }
+  return {C1h, C2h};
+}
+
+function calcular(){
+  const m     = parseFloat(document.getElementById("m").value);
+  const b     = parseFloat(document.getElementById("b").value);
+  const k     = parseFloat(document.getElementById("k").value);
+  const F0    = parseFloat(document.getElementById("F0").value);
+  const Omega = parseFloat(document.getElementById("Omega").value);
+  const x0    = parseFloat(document.getElementById("x0").value);
+  const v0    = parseFloat(document.getElementById("v0").value);
+
+  const w0    = Math.sqrt(k/m);
+  const gamma = b/(2*m);
+  const disc  = gamma*gamma - w0*w0;
+
+  // ── Determinar régimen físico ──
+  const regimen = detectarRegimen(b, F0, Omega, w0, gamma);
+
+  // ── Tipo de solución homogénea (independiente del régimen) ──
+  const esNoAmort = Math.abs(b) < 1e-12;
+  let tipoHom;
+  if(esNoAmort){
+    tipoHom = "Armónico";
+  } else if(gamma*gamma < w0*w0){
+    tipoHom = "Subamortiguado";
+  } else if(Math.abs(disc) < 1e-10){
+    tipoHom = "Crítico";
+  } else {
+    tipoHom = "Sobreamortiguado";
+  }
+
+  // Nombre para clasificación amortiguada (usado en badges y pasos)
+  let tipoAmort="", tipoClass="";
+  if(esNoAmort){
+    tipoAmort = "Sin amortiguamiento (γ=0)"; tipoClass="tipo-sub";
+  } else if(tipoHom==="Subamortiguado"){
+    tipoAmort = "Subamortiguado"; tipoClass="tipo-sub";
+  } else if(tipoHom==="Crítico"){
+    tipoAmort = "Amortiguamiento Crítico"; tipoClass="tipo-crit";
+  } else {
+    tipoAmort = "Sobreamortiguado"; tipoClass="tipo-sobre";
+  }
+
+  // ── Solución particular ──
+  let A=0, phi=0;
+  const esResPura = regimen.cod==="RES_PURA";
+  const esLibre   = regimen.cod==="OAS" || regimen.cod==="AMORT_LIBRE";
+
+  if(!esLibre && !esResPura){
+    const denom = Math.sqrt((w0*w0-Omega*Omega)**2+(2*gamma*Omega)**2);
+    A   = (F0/m)/denom;
+    phi = Math.atan2(2*gamma*Omega, w0*w0-Omega*Omega);
+  }
+
+  // xp(0) y xp'(0) para CI
+  let xp0=0, xpp0=0;
+  if(esResPura){
+    xp0=0; xpp0=-(F0/m)/(2*w0); // xp(0)=0, xp'(0) = C·(cos0-0) = C
+    xpp0 = -(F0/m)/(2*w0); // C·1
+  } else if(!esLibre){
+    xp0  = A*Math.sin(-phi);
+    xpp0 = A*Omega*Math.cos(-phi);
+  }
+
+  const {C1h, C2h} = calcConstantes(tipoHom, x0, v0, xp0, xpp0, gamma, w0, disc);
+
+  // ── Construir datos para gráficas ──
+  const N=1000, dt=0.05;
+  const t=[], xArr=[], vArr=[], aArr=[];
+  for(let i=0;i<N;i++){
+    const ti=i*dt;
+    t.push(fmt(ti,2));
+    const {xh,xhp,xhpp} = evalHomogenea(ti,tipoHom,gamma,w0,disc,C1h,C2h);
+    const {xp,xpp,xppp} = evalParticular(ti,regimen.cod,A,phi,Omega,w0,F0,m);
+    xArr.push(fmt(xh+xp,5));
+    vArr.push(fmt(xhp+xpp,5));
+    aArr.push(fmt(xhpp+xppp,5));
+  }
+
+  // Curva de resonancia (solo si hay fuerza y hay amortiguamiento — sin amort. diverge en w0)
+  const OmRes = esNoAmort ? w0 : Math.sqrt(Math.max(0, w0*w0-2*gamma*gamma));
+  const Om2=[], Amp2=[];
+  for(let i=1;i<400;i++){
+    const o=i*0.04;
+    Om2.push(fmt(o,2));
+    const denom=Math.sqrt((w0*w0-o*o)**2+(2*gamma*o)**2);
+    Amp2.push(denom<1e-8 ? null : (F0/m)/denom);
+  }
+
+  // ── Destruir charts anteriores ──
+  if(chart1){chart1.destroy();chart1=null;}
+  if(chart2){chart2.destroy();chart2=null;}
+  if(chartVel){chartVel.destroy();chartVel=null;}
+  if(chartAcel){chartAcel.destroy();chartAcel=null;}
+
+  const commonOpts = (yLabel) => ({
+    plugins:{legend:{labels:{color:'#4a5e4c',font:{family:'DM Sans',size:12}}}},
+    scales:{
+      x:{ticks:{color:'#7a8f7c',maxTicksLimit:12},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'t (s)',color:'#7a8f7c',font:{size:12}}},
+      y:{ticks:{color:'#7a8f7c'},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:yLabel,color:'#7a8f7c',font:{size:12}}}
+    },
+    responsive:true, spanGaps:false
+  });
+
+  chart1 = new Chart(document.getElementById("grafica1"),{
+    type:'line',
+    data:{labels:t,datasets:[{label:'x(t)',data:xArr,borderColor:'#4a8c8c',borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:'rgba(74,140,140,0.07)'}]},
+    options:commonOpts('x(t) [m]')
+  });
+  chartVel = new Chart(document.getElementById("grafica-vel"),{
+    type:'line',
+    data:{labels:t,datasets:[{label:"v(t)=x'(t)",data:vArr,borderColor:'#b57a85',borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:'rgba(181,122,133,0.07)'}]},
+    options:commonOpts("v(t) [m/s]")
+  });
+  chartAcel = new Chart(document.getElementById("grafica-acel"),{
+    type:'line',
+    data:{labels:t,datasets:[{label:"a(t)=x''(t)",data:aArr,borderColor:'#8a85b5',borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:'rgba(138,133,181,0.07)'}]},
+    options:commonOpts("a(t) [m/s²]")
+  });
+  chart2 = new Chart(document.getElementById("grafica2"),{
+    type:'line',
+    data:{labels:Om2,datasets:[{label:'A(Ω)',data:Amp2,borderColor:'#7a9e7e',borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:'rgba(122,158,126,0.08)'}]},
+    options:commonOpts('A(Ω) [m]')
+  });
+
+  document.getElementById("graficas").style.display="block";
+
+  // ── Explicaciones adaptadas al régimen ──
+  const expDespl = {
+    "OAS":        `<b>Oscilador armónico simple</b> (b=0, F₀=0). La masa oscila indefinidamente con frecuencia natural ω₀=${fmt(w0,4)} rad/s sin perder energía. La solución es x(t)=${fmt(C1h,4)}cos(${fmt(w0,4)}t)+${fmt(C2h,4)}sin(${fmt(w0,4)}t). La amplitud se conserva para siempre — no hay disipación.`,
+    "OAF":        `<b>Oscilador armónico forzado</b> (b=0, F₀≠0, Ω≠ω₀). La solución es superposición de dos oscilaciones: la natural ω₀=${fmt(w0,4)} rad/s y la forzada Ω=${Omega} rad/s. Produce el fenómeno de <b>batimiento</b> cuando ambas frecuencias son cercanas — la amplitud varía periódicamente entre un máximo y cero.`,
+    "RES_PURA":   `<b>Resonancia pura</b> (b=0, Ω=ω₀=${fmt(w0,4)} rad/s). La amplitud <b>crece linealmente con el tiempo</b> — x_p = −(F₀/2mω₀)·t·cos(ω₀t). En un sistema real sin amortiguamiento esto llevaría a la destrucción del sistema. La energía aumenta sin límite.`,
+    "AMORT_LIBRE":`<b>Oscilador amortiguado libre</b> (F₀=0). No hay fuerza externa — el sistema parte de sus condiciones iniciales y disipa energía gradualmente. La respuesta es puramente transitoria y decae a cero. Tipo: ${tipoAmort}.`,
+    "CERCA_RES":  `<b>Cerca de resonancia amortiguada</b> (Ω≈Ωres=${fmt(OmRes,4)} rad/s). La amplitud estacionaria A=${fmt(A,4)} m es alta porque se está operando cerca del pico de resonancia. El amortiguamiento γ=${fmt(gamma,4)} evita que crezca indefinidamente, pero la respuesta es muy energética.`,
+    "AMORT_FORZ": `<b>Oscilador amortiguado forzado</b>. El transitorio (tipo ${tipoAmort}) decae con envolvente e^{−${fmt(gamma,4)}t} y la solución converge a la oscilación estacionaria x_p(t)=${fmt(A,4)}sin(${Omega}t−${fmt(phi,4)}). Con sus CI: x(0)=${fmt(x0,3)}, x'(0)=${fmt(v0,3)}.`
+  };
+  document.getElementById("exp-despl").innerHTML = `<b>¿Qué muestra esta curva?</b> ${expDespl[regimen.cod]||expDespl["AMORT_FORZ"]}`;
+
+  const expVel = esLibre
+    ? `<b>Velocidad del transitorio.</b> Como no hay fuerza externa, v(t)=x'(t) refleja únicamente cómo el sistema disipa la energía cinética inicial. Sus ceros coinciden con los desplazamientos máximos. v(0)=${fmt(v0,3)} m/s es la velocidad inicial impuesta.`
+    : esResPura
+    ? `<b>Velocidad en resonancia pura.</b> v(t)=x'(t) también crece sin límite. Contiene términos proporcionales a t·sin(ω₀t) y cos(ω₀t). La velocidad máxima aumenta con cada ciclo.`
+    : `<b>Velocidad v(t)=x'(t).</b> Sus ceros coinciden con los máximos/mínimos de x(t). En régimen estacionario oscila con amplitud A·Ω=${fmt(A*Omega,4)} m/s. La velocidad inicial v(0)=${fmt(v0,3)} m/s está impuesta como condición inicial.`;
+  document.getElementById("exp-vel").innerHTML = `<b>¿Qué muestra esta curva?</b> ${expVel}`;
+
+  const expAcel = `<b>Aceleración a(t)=x''(t).</b> Por la Segunda Ley: m·a = ${esLibre?`−bv−kx`:`F₀sin(Ωt)−bv−kx`}. Sus ceros coinciden con los extremos de v(t). ${esResPura?`En resonancia pura la aceleración también crece sin límite.`:`En régimen estacionario su amplitud es A·Ω²=${fmt(A*Omega*Omega,4)} m/s².`} Verificación: a(0)=${fmt((-b*v0-k*x0+(esLibre?0:F0*Math.sin(0)))/m,4)} m/s².`;
+  document.getElementById("exp-acel").innerHTML = `<b>¿Qué muestra esta curva?</b> ${expAcel}`;
+
+  const expRes = esNoAmort
+    ? `<b>Curva de resonancia sin amortiguamiento.</b> La amplitud A(Ω) tiene una <b>singularidad en Ω=ω₀=${fmt(w0,4)} rad/s</b> — diverge a infinito. Con b=0 no existe pico finito: en resonancia la amplitud crece ilimitadamente (resonancia pura). Para cualquier Ω≠ω₀ la amplitud es finita: A=${fmt((F0/m)/Math.abs(w0*w0-Omega*Omega),4)} m.`
+    : `<b>Curva de resonancia.</b> El pico ocurre en Ωres=√(ω₀²−2γ²)=${fmt(OmRes,4)} rad/s. Con mayor γ el pico se aplana y desplaza hacia frecuencias menores. ${regimen.cod==="CERCA_RES"?`⚠ Su Ω=${Omega} está cerca del pico — amplitud alta.`:`Su Ω=${Omega} está ${Omega<OmRes?"por debajo":"por encima"} de la resonancia.`}`;
+  document.getElementById("exp-res").innerHTML = `<b>¿Qué muestra esta curva?</b> ${expRes}`;
+
+  // ── Paso a paso ──
+  generarPasos(m,b,k,F0,Omega,w0,gamma,disc,A,phi,tipoHom,tipoAmort,regimen,C1h,C2h,x0,v0,xp0,xpp0,esLibre,esResPura,esNoAmort);
+
+  // ── Análisis energético ──
+  calcularEnergia(m,b,k,F0,Omega,w0,gamma,A,phi,tipoHom,C1h,C2h,disc,x0,v0,xArr,vArr,t);
+
+  if(window.MathJax) MathJax.typesetPromise();
+}
+
+// ══════════════════════════════════════════
+//  PASOS ANALÍTICOS — ADAPTADOS A CADA RÉGIMEN
+// ══════════════════════════════════════════
+function generarPasos(m,b,k,F0,Omega,w0,gamma,disc,A,phi,tipoHom,tipoAmort,regimen,C1h,C2h,x0,v0,xp0,xpp0,esLibre,esResPura,esNoAmort){
+  const wd = tipoHom==="Subamortiguado" ? Math.sqrt(Math.max(0,w0*w0-gamma*gamma)) : 0;
+  const r1 = tipoHom==="Sobreamortiguado" ? -gamma+Math.sqrt(disc) : 0;
+  const r2 = tipoHom==="Sobreamortiguado" ? -gamma-Math.sqrt(disc) : 0;
+
+  // LaTeX de la solución homogénea
+  let raicesTex="", xhFormTex="", xhTex="";
+  if(tipoHom==="Armónico"){
+    raicesTex = `r_{1,2}=\\pm i\\omega_0=\\pm ${fmt(w0)}i`;
+    xhFormTex = `x_h(t)=C_1\\cos(${fmt(w0)}t)+C_2\\sin(${fmt(w0)}t)`;
+    xhTex     = `${fmt(C1h)}\\cos(${fmt(w0)}t)+${fmt(C2h)}\\sin(${fmt(w0)}t)`;
+  } else if(tipoHom==="Subamortiguado"){
+    raicesTex = `r_{1,2}=-${fmt(gamma)}\\pm ${fmt(wd)}i`;
+    xhFormTex = `x_h(t)=e^{-${fmt(gamma)}t}(C_1\\cos(${fmt(wd)}t)+C_2\\sin(${fmt(wd)}t))`;
+    xhTex     = `e^{-${fmt(gamma)}t}(${fmt(C1h)}\\cos(${fmt(wd)}t)+${fmt(C2h)}\\sin(${fmt(wd)}t))`;
+  } else if(tipoHom==="Crítico"){
+    raicesTex = `r_{1,2}=-${fmt(gamma)}\\;(\\text{raíz doble})`;
+    xhFormTex = `x_h(t)=e^{-${fmt(gamma)}t}(C_1+C_2t)`;
+    xhTex     = `e^{-${fmt(gamma)}t}(${fmt(C1h)}+${fmt(C2h)}t)`;
+  } else {
+    raicesTex = `r_1=${fmt(r1)},\\;r_2=${fmt(r2)}`;
+    xhFormTex = `x_h(t)=C_1e^{${fmt(r1)}t}+C_2e^{${fmt(r2)}t}`;
+    xhTex     = `${fmt(C1h)}e^{${fmt(r1)}t}+${fmt(C2h)}e^{${fmt(r2)}t}`;
+  }
+
+  // LaTeX de la solución particular según régimen
+  let xpTex="", xpDesc="";
+  const fTerm = Math.abs(F0)<1e-12 ? "0" : `${F0}\\sin(${Omega}t)`;
+  if(esLibre){
+    xpTex="0";
+    xpDesc="No hay fuerza externa — la solución particular es trivialmente cero.";
+  } else if(esResPura){
+    const C=-(F0/m)/(2*w0);
+    xpTex=`${fmt(C)}\\,t\\cos(${fmt(w0)}t)`;
+    xpDesc=`En resonancia pura (Ω=ω₀) la solución particular no es sinusoidal sino secular — la amplitud crece linealmente con el tiempo.`;
+  } else {
+    xpTex=`${fmt(A)}\\sin(${Omega}t-${fmt(phi)})`;
+    xpDesc=`Solución estacionaria oscila con amplitud A=${fmt(A,4)} m y desfase φ=${fmt(phi,4)} rad.`;
+  }
+
+  // Paso 1 — EDO con parámetros
+  const bTerm = Math.abs(b)<1e-12?"":` + ${b}x'`;
+  const edo1  = `${m}x''${bTerm} + ${k}x = ${fTerm}`;
+  const edo2  = `x'' + ${fmt(b/m)}x' + ${fmt(k/m)}x = ${fmt(F0/m)}\\sin(${Omega}t)`;
+
+  // Paso 2 — Régimen
+  const regimenDesc = `<b>Régimen detectado: ${regimen.nombre}</b>`;
+  const clasifAmort = esNoAmort
+    ? `γ = 0 → sin amortiguamiento → raíces puramente imaginarias`
+    : `γ² = ${fmt(gamma*gamma)} ${tipoHom==="Subamortiguado"?"<":"≥"} ω₀² = ${fmt(w0*w0)} → ${tipoAmort}`;
+
+  const pasos=[
+    {titulo:"Paso 1 — Ecuación diferencial con sus parámetros",col:"sage",body:`
+      <div class="eq-inner sage">\\[${edo1}\\]</div>
+      <p style="margin:8px 0;">Dividiendo entre m = ${m}:</p>
+      <div class="eq-inner sage">\\[${edo2}\\]</div>
+      <p>${regimenDesc}</p>
+      <p style="margin-top:6px;">Condiciones iniciales: <span class="num-result">x(0) = ${fmt(x0,3)} m</span> &nbsp; <span class="num-result">x'(0) = ${fmt(v0,3)} m/s</span></p>`},
+    {titulo:"Paso 2 — Parámetros canónicos y clasificación",col:"",body:`
+      <div class="eq-inner">\\[\\omega_0=\\sqrt{\\frac{${k}}{${m}}}=${fmt(w0)}\\text{ rad/s},\\qquad \\gamma=\\frac{${b}}{2\\cdot${m}}=${fmt(gamma)}\\]</div>
+      <p>${clasifAmort}</p>`},
+    {titulo:"Paso 3 — Ecuación característica y raíces",col:"lav",body:`
+      <div class="eq-inner lav">\\[r^2+${fmt(2*gamma)}r+${fmt(w0*w0)}=0\\]</div>
+      <div class="eq-inner lav">\\[${raicesTex}\\]</div>`},
+    {titulo:"Paso 4 — Solución homogénea x_h(t)",col:"lav",body:`
+      <div class="eq-inner lav">\\[${xhFormTex}\\]</div>
+      <p>${esNoAmort?"Oscilación pura — no hay decaimiento, la parte homogénea persiste indefinidamente.":"Parte transitoria: decae hacia cero por el factor e^{−γt}."}</p>`},
+    {titulo:"Paso 5 — Solución particular x_p(t)",col:"sage",body:`
+      <p>${xpDesc}</p>
+      ${esLibre?`<div class="eq-inner sage">\\[x_p(t)=0\\]</div>`
+        :esResPura?`<div class="eq-inner sage">\\[x_p(t)=${xpTex}\\quad(\\text{solución secular — crece con }t)\\]</div>`
+        :`<div class="eq-inner sage">\\[A=\\frac{${fmt(F0/m)}}{\\sqrt{(${fmt(w0*w0)}-${fmt(Omega*Omega)})^2+(${fmt(2*gamma*Omega)})^2}}=${fmt(A)}\\text{ m}\\]</div>
+         <div class="eq-inner sage">\\[\\varphi=\\arctan\\!\\left(\\frac{${fmt(2*gamma*Omega)}}{${fmt(w0*w0-Omega*Omega)}}\\right)=${fmt(phi)}\\text{ rad}\\]</div>
+         <div class="eq-inner sage">\\[x_p(t)=${xpTex}\\]</div>`}`},
+    {titulo:"Paso 6 — Condiciones iniciales → C₁ y C₂",col:"sand",body:`
+      <p>x(0)=${fmt(x0,3)}, x'(0)=${fmt(v0,3)}. De la particular: x_p(0)=${fmt(xp0,4)}, x_p'(0)=${fmt(xpp0,4)}.</p>
+      <div class="eq-inner sand">\\[x_h(0)=${fmt(x0,3)}-${fmt(xp0,4)}=${fmt(x0-xp0,4)},\\quad x_h'(0)=${fmt(v0,3)}-${fmt(xpp0,4)}=${fmt(v0-xpp0,4)}\\]</div>
+      <div class="eq-inner sand">\\[C_1=${fmt(C1h)},\\qquad C_2=${fmt(C2h)}\\]</div>`},
+    {titulo:"Paso 7 — Solución completa x(t) = x_h(t) + x_p(t)",col:"rose",body:`
+      <div class="eq-inner rose">\\[x_h(t)=${xhTex}\\]</div>
+      <div class="eq-inner rose">\\[x_p(t)=${xpTex}\\]</div>
+      <div class="eq-inner" style="background:#e8f0e9;border-left:3px solid #4a8c8c;">
+        \\[\\boxed{x(t)=${xhTex}+${xpTex}}\\]
+      </div>
+      <p style="margin-top:10px;">${esLibre?"La solución es puramente transitoria — sin fuerza el sistema solo disipa energía.":esResPura?"⚠ La amplitud crece sin límite — en sistemas reales el amortiguamiento siempre existe y acota la respuesta.":esNoAmort?"La oscilación persiste indefinidamente — sin amortiguamiento no hay pérdida de energía.":"El transitorio decae y x(t) converge a la oscilación estacionaria x_p(t)."}</p>`},
+    {titulo:"Paso 8 — Velocidad v(t) = x'(t)",col:"",body:`
+      <div class="eq-inner">\\[v(t)=x_h'(t)+x_p'(t)\\]</div>
+      ${esLibre?`<div class="eq-inner">\\[v(t)=x_h'(t)\\quad(\\text{solo transitorio})\\]</div>`
+        :esResPura?`<div class="eq-inner">\\[x_p'(t)=${fmt(-(F0/m)/(2*w0),4)}(\\cos(${fmt(w0)}t)-${fmt(w0)}t\\sin(${fmt(w0)}t))\\]</div>`
+        :`<div class="eq-inner">\\[x_p'(t)=${fmt(A*Omega,4)}\\cos(${Omega}t-${fmt(phi)})\\quad\\Rightarrow\\quad|v|_{\\max}^{est}=${fmt(A*Omega,4)}\\text{ m/s}\\]</div>`}`},
+    {titulo:"Paso 9 — Aceleración a(t) = x''(t) y verificación",col:"lav",body:`
+      ${esLibre?`<div class="eq-inner lav">\\[a(t)=x_h''(t),\\qquad m\\cdot a=F_{resorte}+F_{amort}=-kx-bv\\]</div>`
+        :esResPura?`<div class="eq-inner lav">\\[a(t)\\text{ también crece — la aceleración máxima es ilimitada en resonancia pura}\\]</div>`
+        :`<div class="eq-inner lav">\\[x_p''(t)=-${fmt(A*Omega*Omega,4)}\\sin(${Omega}t-${fmt(phi)})\\quad\\Rightarrow\\quad|a|_{\\max}^{est}=${fmt(A*Omega*Omega,4)}\\text{ m/s}^2\\]</div>`}
+      <p>Verificación en t=0: m·a(0) = F₀·sin(0) − b·v(0) − k·x(0) = <span class="num-result">${fmt((-b*v0-k*x0)/m,4)} m/s²</span></p>`}
+  ];
+
+  let html="";
+  pasos.forEach((p,i)=>{
+    html+=`<div class="paso"><div class="paso-num">${i+1}</div><h4>${p.titulo}</h4>${p.body}</div>`;
+  });
+  document.getElementById("pasos-contenido").innerHTML=html;
+  document.getElementById("solucion-pasos").style.display="block";
+  if(window.MathJax) MathJax.typesetPromise();
+}
+
+window.addEventListener('load', actualizarEcuacion);
+
+// ══════════════════════════════════════════════
+//  ANÁLISIS ENERGÉTICO
+// ══════════════════════════════════════════════
+let chartEnergia=null, chartPotencia=null, chartEnergiaAmp=null;
+
+function calcularEnergia(m, b, k, F0, Omega, w0, gamma, A, phi,
+                          tipoHom, C1h, C2h, disc, x0, v0,
+                          xArr, vArr, tArr){
+  const N = xArr.length;
+
+  // Arrays de energía
+  const Ec=[], Ep=[], Et=[], Pent=[], Pdis=[], tLabels=[];
+  for(let i=0;i<N;i++){
+    const xi = parseFloat(xArr[i]);
+    const vi = parseFloat(vArr[i]);
+    const ti = parseFloat(tArr[i]);
+    const ec = 0.5*m*vi*vi;
+    const ep = 0.5*k*xi*xi;
+    const pEnt = F0*vi*Math.sin(Omega*ti);
+    const pDis = b*vi*vi;
+    Ec.push(parseFloat(ec.toFixed(5)));
+    Ep.push(parseFloat(ep.toFixed(5)));
+    Et.push(parseFloat((ec+ep).toFixed(5)));
+    Pent.push(parseFloat(pEnt.toFixed(5)));
+    Pdis.push(parseFloat(pDis.toFixed(5)));
+    tLabels.push(tArr[i]);
+  }
+
+  // KPIs
+  const E0    = Et[0];
+  const Emax  = Math.max(...Et);
+  const Emin  = Math.min(...Et);
+  const ELast = Et[N-1];
+  // Energía estacionaria ≈ ½ k A²  (promedio potencial) + ½ m (AΩ)² (promedio cinético)
+  const Est   = 0.5*k*A*A*0.5 + 0.5*m*(A*Omega)*(A*Omega)*0.5; // medias temporales
+  const EstFull = 0.25*(k + m*Omega*Omega)*A*A;
+
+  // Potencia media disipada en estado estacionario
+  const PdisMedia = 0.5*b*(A*Omega)*(A*Omega);
+
+  document.getElementById("energia-kpis").innerHTML=`
+    <div class="energy-kpi"><div class="ek-label">E(0)</div><div class="ek-val">${fmt(E0,3)}</div><div class="ek-unit">J</div></div>
+    <div class="energy-kpi"><div class="ek-label">E máx</div><div class="ek-val">${fmt(Emax,3)}</div><div class="ek-unit">J</div></div>
+    <div class="energy-kpi"><div class="ek-label">E estacionaria</div><div class="ek-val">${fmt(EstFull,3)}</div><div class="ek-unit">J (≈ ¼(k+mΩ²)A²)</div></div>
+    <div class="energy-kpi"><div class="ek-label">P̄ disipada</div><div class="ek-val">${fmt(PdisMedia,3)}</div><div class="ek-unit">W (régimen est.)</div></div>`;
+
+  // ── Gráfica energía ──
+  if(chartEnergia){chartEnergia.destroy();chartEnergia=null;}
+  chartEnergia = new Chart(document.getElementById("grafica-energia"),{
+    type:'line',
+    data:{labels:tLabels, datasets:[
+      {label:'E cinética  ½mv²', data:Ec, borderColor:'#6a9bb5', borderWidth:1.5, pointRadius:0, tension:0.3, fill:false},
+      {label:'E potencial ½kx²', data:Ep, borderColor:'#7a9e7e', borderWidth:1.5, pointRadius:0, tension:0.3, fill:false},
+      {label:'E total E(t)',      data:Et, borderColor:'#c8703a', borderWidth:2.5, pointRadius:0, tension:0.3, fill:false}
+    ]},
+    options:{
+      plugins:{legend:{labels:{color:'#4a5e4c',font:{family:'DM Sans',size:12}}}},
+      scales:{
+        x:{ticks:{color:'#7a8f7c',maxTicksLimit:12},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'t (s)',color:'#7a8f7c'}},
+        y:{ticks:{color:'#7a8f7c'},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'E [J]',color:'#7a8f7c'}}
+      },responsive:true
+    }
+  });
+
+  // Explicación energía
+  const tendencia = b>0
+    ? `Con amortiguamiento γ=${fmt(gamma)}, la energía total decae inicialmente con la envolvente E(t) ∝ e^{−2γt} durante el transitorio.`
+    : `Sin amortiguamiento la energía total se conserva — oscila entre cinética y potencial sin pérdidas.`;
+  document.getElementById("exp-energia").innerHTML=`
+    <b>¿Qué muestra esta gráfica?</b> La energía cinética ½mv² es máxima cuando la masa pasa por el equilibrio (velocidad máxima) 
+    y la potencial ½kx² es máxima en los extremos de oscilación (velocidad cero). 
+    Las dos oscilan en <b>contrafase</b> — cuando una sube la otra baja. 
+    ${tendencia} En estado estacionario la energía media es E<sub>est</sub> ≈ <b>${fmt(EstFull,3)} J</b>, 
+    proporcional a A² = ${fmt(A*A,4)} m².`;
+
+  // ── Gráfica potencias ──
+  if(chartPotencia){chartPotencia.destroy();chartPotencia=null;}
+  chartPotencia = new Chart(document.getElementById("grafica-potencia"),{
+    type:'line',
+    data:{labels:tLabels, datasets:[
+      {label:'P entrada  F₀ẋsin(Ωt)', data:Pent, borderColor:'#7a9e7e', borderWidth:1.8, pointRadius:0, tension:0.3, fill:false},
+      {label:'P disipada bẋ²',         data:Pdis, borderColor:'#b57a85', borderWidth:1.8, pointRadius:0, tension:0.3, fill:false}
+    ]},
+    options:{
+      plugins:{legend:{labels:{color:'#4a5e4c',font:{family:'DM Sans',size:12}}}},
+      scales:{
+        x:{ticks:{color:'#7a8f7c',maxTicksLimit:12},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'t (s)',color:'#7a8f7c'}},
+        y:{ticks:{color:'#7a8f7c'},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'P [W]',color:'#7a8f7c'}}
+      },responsive:true
+    }
+  });
+
+  document.getElementById("exp-potencia").innerHTML=`
+    <b>¿Qué muestra esta gráfica?</b> 
+    La <b style="color:#7a9e7e">potencia inyectada</b> F₀·ẋ·sin(Ωt) puede ser positiva (la fuerza hace trabajo sobre el sistema) 
+    o negativa (el sistema hace trabajo contra la fuerza). 
+    La <b style="color:#b57a85">potencia disipada</b> b·ẋ² es siempre ≥ 0 — el amortiguador siempre extrae energía. 
+    En estado estacionario sus <b>valores medios se igualan</b>: 
+    P̄<sub>entrada</sub> = P̄<sub>disipada</sub> = ${fmt(PdisMedia,3)} W, 
+    lo que mantiene la amplitud constante. 
+    Si P<sub>entrada</sub> > P<sub>disipada</sub> la amplitud crece; si es menor, decrece.`;
+
+  // ── Gráfica E_est(Ω) ──
+  const OmArr=[], EestArr=[], AArr2=[];
+  const OmMax = Math.max(w0*2.5, Omega*1.5, 15);
+  for(let i=0;i<=400;i++){
+    const o = i*OmMax/400;
+    OmArr.push(fmt(o,3));
+    const Ao = (F0/m)/Math.sqrt((w0*w0-o*o)**2+(2*gamma*o)**2);
+    const Eest = 0.25*(k + m*o*o)*Ao*Ao;
+    EestArr.push(parseFloat(Eest.toFixed(5)));
+    AArr2.push(parseFloat((Ao*Ao).toFixed(5)));
+  }
+  // Punto del sistema actual
+  const EestActual = EstFull;
+  const OmIdx = Math.round(Omega*400/OmMax);
+
+  if(chartEnergiaAmp){chartEnergiaAmp.destroy();chartEnergiaAmp=null;}
+  chartEnergiaAmp = new Chart(document.getElementById("grafica-energia-amp"),{
+    type:'line',
+    data:{labels:OmArr, datasets:[
+      {label:'E_est(Ω) = ¼(k+mΩ²)A²(Ω)', data:EestArr,
+       borderColor:'#c8703a', borderWidth:2, pointRadius:0, tension:0.3,
+       fill:true, backgroundColor:'rgba(200,112,58,0.08)'},
+      {label:'A²(Ω)',data:AArr2,
+       borderColor:'#8a85b5',borderWidth:1.5,pointRadius:0,tension:0.3,fill:false,
+       borderDash:[5,4]}
+    ]},
+    options:{
+      plugins:{
+        legend:{labels:{color:'#4a5e4c',font:{family:'DM Sans',size:12}}},
+        tooltip:{callbacks:{
+          afterLabel:(ctx)=> ctx.datasetIndex===0 ? `Ω actual=${Omega} → E=${fmt(EestActual,3)} J` : ''
+        }}
+      },
+      scales:{
+        x:{ticks:{color:'#7a8f7c',maxTicksLimit:12},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'Ω (rad/s)',color:'#7a8f7c'}},
+        y:{ticks:{color:'#7a8f7c'},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'E_est [J]  /  A² [m²]',color:'#7a8f7c'}}
+      },responsive:true
+    },
+    plugins:[{
+      id:'marcadorOmega',
+      afterDraw(chart){
+        const {ctx,chartArea,scales}=chart;
+        if(OmIdx<0||OmIdx>400) return;
+        const xPx=scales.x.getPixelForValue(fmt(Omega,3));
+        ctx.save();
+        ctx.beginPath();ctx.moveTo(xPx,chartArea.top);ctx.lineTo(xPx,chartArea.bottom);
+        ctx.strokeStyle='#c8703a';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.stroke();
+        ctx.fillStyle='#c8703a';ctx.font='11px DM Sans,sans-serif';
+        ctx.fillText(`Ω=${Omega} → E=${fmt(EestActual,2)}J`,xPx+5,chartArea.top+16);
+        ctx.restore();
+      }
+    }]
+  });
+
+  // Frecuencia de máxima energía
+  const OmMaxE = w0>Math.sqrt(2)*gamma ? fmt(Math.sqrt(Math.max(0,w0*w0-2*gamma*gamma)),4) : "0 (sin pico)";
+  document.getElementById("exp-energia-amp").innerHTML=`
+    <b>¿Qué muestra esta gráfica?</b> 
+    La <b style="color:#c8703a">energía estacionaria E<sub>est</sub>(Ω)</b> = ¼(k + mΩ²)·A²(Ω) 
+    combina el pico de amplitud A(Ω) con el factor (k+mΩ²) que crece con la frecuencia. 
+    Su máximo ocurre en Ω ≈ <b>${OmMaxE} rad/s</b>. 
+    La <b style="color:#8a85b5">línea punteada A²(Ω)</b> muestra cómo evoluciona la amplitud al cuadrado — 
+    proporcional a la energía puramente cinética o potencial media. 
+    La <b>línea naranja vertical</b> marca la frecuencia actual Ω = ${Omega} rad/s, 
+    donde E<sub>est</sub> = <b>${fmt(EestActual,3)} J</b>. 
+    Acercar Ω a la resonancia maximiza la absorción de energía del sistema.`;
+
+  document.getElementById("seccion-energia").style.display="block";
+  if(window.MathJax) MathJax.typesetPromise();
+}
+
+</script>
+</body>
+</html>

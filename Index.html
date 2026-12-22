@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Simulador de Vibraciones Mecánicas</title>
+<meta name="claude:search" content="Simulador interactivo de vibraciones mecánicas masa-resorte-amortiguador con vibración libre, amortiguada y forzada. Incluye gráfica de desplazamiento, deslizadores y un panel de resonancia con curva de amplitud y frecuencias natural, amortiguada y de resonancia.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f1f4f9;--card:#fff;--ink:#1c2535;--mut:#5d6b82;--acc:#2f6fd0;--line:#d5dce8;--red:#d23b4b;--cy:#0a8f9c;--cv:#fbfdff;--pl:#1d5fbf;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1119;--card:#151b27;--ink:#dbe4f3;--mut:#8896ad;--acc:#4a90e2;--line:#283245;--red:#ee5a67;--cy:#38d0dc;--cv:#0b0f17;--pl:#7fd0ff}}
+:root[data-theme="dark"]{--bg:#0d1119;--card:#151b27;--ink:#dbe4f3;--mut:#8896ad;--acc:#4a90e2;--line:#283245;--red:#ee5a67;--cy:#38d0dc;--cv:#0b0f17;--pl:#7fd0ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;max-width:1100px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+h2{font-size:14px;margin:0 0 10px;color:var(--acc);letter-spacing:.04em;text-transform:uppercase}
+.top{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:12px}
+canvas{width:100%;display:block;background:var(--cv);border-radius:8px;border:1px solid var(--line)}
+@media(max-width:700px){.top{grid-template-columns:1fr}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+button{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 28px}
+.row{display:grid;grid-template-columns:90px 1fr 80px;align-items:center;gap:8px}
+.row output{text-align:right;font-family:ui-monospace,Menlo,monospace;color:var(--acc)}
+.row input{width:100%}.row.dis{opacity:.35;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.m{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--bg)}
+.m small{display:block;color:var(--mut);font-size:10.5px;text-transform:uppercase}
+.m b{font:600 17px ui-monospace,Menlo,monospace;color:var(--acc)}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-weight:600;font-size:12px;border:1px solid var(--line)}
+.badge.hot{background:var(--red);color:#fff;border-color:var(--red)}
+.note{color:var(--mut);font-size:12px;margin:8px 0 0}
+</style></head><body>
+
+<div class="card"><div class="top">
+ <div><canvas id="anim" width="300" height="420"></canvas></div>
+ <div><canvas id="plot" width="760" height="420"></canvas></div>
+</div></div>
+
+<div class="card">
+ <div class="tabs"><span style="color:var(--mut);font-size:12px">VIBRACIÓN</span>
+  <span id="modes"></span>
+  <span style="flex:1"></span>
+  <button id="bp">⏸ Pausa</button><button id="br">↺ Reiniciar</button>
+  <select id="spd" style="font:inherit;padding:6px;border-radius:7px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+ <div class="sl" id="sliders"></div>
+ <div class="tabs" style="margin:12px 0 0"><span style="color:var(--mut);font-size:12px">PRESETS</span><span id="pre"></span></div>
+ <div class="grid" id="stats"></div>
+</div>
+
+<div class="card">
+ <h2>Análisis de resonancia (depende de los deslizadores)</h2>
+ <div style="margin-bottom:10px"><span id="badge" class="badge"></span></div>
+ <div class="grid" id="rstats" style="margin:0 0 12px"></div>
+ <canvas id="res" width="1000" height="300"></canvas>
+ <p class="note">ω<sub>n</sub>=√(k/m) · ω<sub>d</sub>=ω<sub>n</sub>√(1−ζ²) · ω<sub>r</sub>=ω<sub>n</sub>√(1−2ζ²) (pico de amplitud, existe si ζ&lt;0.707) · A(ω)=F₀/√((k−mω²)²+(cω)²)</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const P={m:1,k:25,c:.4,f:.8,F0:5,x0:.01};
+const SL=[['m','Masa m',.1,10,.1,'kg'],['k','Resorte k',1,200,1,'N/m'],['c','Amortig. c',0,10,.01,'Ns/m'],['f','Fuerza ω',.05,3,.01,'Hz'],['F0','Fuerza F₀',0,50,.1,'N'],['x0','Init. x₀',-2,2,.01,'m']];
+const MODES=['Libre no amortiguada','Libre amortiguada','Forzada','Forzada amortiguada'];
+let mode=3,run=true,t=0,x=P.x0,v=0,buf=[],lastS=0;
+const PRE={'Suspensión auto':{m:400,k:20000,c:1500,f:1.2,F0:300,x0:.05},'Resonancia puente':{m:5,k:180,c:.3,f:.95,F0:5,x0:0},'Diapasón':{m:.2,k:80,c:.02,f:3,F0:1,x0:.1},'Amortig. sísmico':{m:10,k:400,c:40,f:.5,F0:20,x0:.3}};
+const eff=()=>({c:(mode==0||mode==2)?0:P.c,F:mode>=2?P.F0:0});
+// UI
+MODES.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{mode=i;reset();ui()};b.dataset.i=i;$('modes').append(b)});
+SL.forEach(s=>{const d=document.createElement('div');d.className='row';d.id='r_'+s[0];d.innerHTML=`<span>${s[1]}</span><input type="range" id="s_${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}"><output id="o_${s[0]}"></output>`;$('sliders').append(d);
+ $('s_'+s[0]).oninput=e=>{P[s[0]]=+e.target.value;if(s[0]=='x0')reset();ui()}});
+Object.keys(PRE).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{Object.assign(P,PRE[n]);SL.forEach(s=>{const i=$('s_'+s[0]);if(P[s[0]]>+i.max)i.max=P[s[0]]*1.5;});reset();ui()};$('pre').append(b)});
+$('bp').onclick=()=>{run=!run;$('bp').textContent=run?'⏸ Pausa':'▶ Reanudar'};$('br').onclick=reset;
+function reset(){t=0;x=P.x0;v=0;buf=[];lastS=0}
+function calc(){const {c,F}=eff(),w=2*Math.PI*P.f,wn=Math.sqrt(P.k/P.m),z=c/(2*Math.sqrt(P.k*P.m));
+ const wd=z<1?wn*Math.sqrt(1-z*z):NaN,wr=z<Math.SQRT1_2?wn*Math.sqrt(1-2*z*z):NaN;
+ const den=Math.hypot(P.k-P.m*w*w,c*w);let A,ph=NaN;
+ if(F>0){A=den<1e-9?Infinity:F/den;ph=Math.atan2(c*w,P.k-P.m*w*w)*180/Math.PI}
+ else A=z<1?Math.hypot(P.x0,(z*wn*P.x0)/(wd||1)):Math.abs(P.x0);
+ return{c,F,w,wn,z,wd,wr,A,ph,r:w/wn}}
+const fmt=(a,d=3,u='')=>isFinite(a)?a.toFixed(d)+u:'—';
+function ui(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.i==mode));
+ SL.forEach(s=>$('o_'+s[0]).textContent=(+P[s[0]]).toFixed(s[4]<.1?2:s[4]<1?1:0)+' '+s[5]);SL.forEach(s=>$('s_'+s[0]).value=P[s[0]]);
+ $('r_c').classList.toggle('dis',mode==0||mode==2);['f','F0'].forEach(k=>$('r_'+k).classList.toggle('dis',mode<2));
+ const q=calc();
+ const M=[['Frec. natural ωₙ',fmt(q.wn,2,' rad/s')],['Razón amort. ζ',fmt(q.z,3)],['Periodo T',fmt(2*Math.PI/q.wn,3,' s')],['Amplitud',q.A===Infinity?'∞':fmt(q.A,4,' m')],['Ángulo fase φ',q.F>0?fmt(q.ph,1,'°'):'—'],['Razón r=ω/ωₙ',q.F>0?fmt(q.r,3):'—']];
+ $('stats').innerHTML=M.map(a=>`<div class="m"><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
+ const R=[['ωₙ no amortiguada',fmt(q.wn,3,' rad/s')],['ω_d amortiguada',fmt(q.wd,3,' rad/s')],['ω fuerza',q.F>0?fmt(q.w,3,' rad/s'):'—'],['f fuerza',q.F>0?fmt(P.f,3,' Hz'):'—'],['ω_r resonancia',fmt(q.wr,3,' rad/s')],['f_r resonancia',fmt(q.wr/2/Math.PI,3,' Hz')],['Factor Q=1/2ζ',q.z>0?fmt(1/(2*q.z),2):'∞'],['A máx (pico)',q.z>0&&q.z<Math.SQRT1_2?fmt(P.F0/(2*P.k*q.z*Math.sqrt(1-q.z*q.z)),3,' m'):(q.z==0?'∞':'—')]];
+ $('rstats').innerHTML=R.map(a=>`<div class="m"><small>${a[0]}</small><b style="font-size:15px">${a[1]}</b></div>`).join('');
+ const tgt=isFinite(q.wr)?q.wr:q.wn,near=q.F>0&&Math.abs(q.w-tgt)/tgt<.05;
+ $('badge').className='badge'+(near?' hot':'');
+ $('badge').textContent=q.F==0?'Sin fuerza externa: no hay resonancia':near?'⚠ RESONANCIA: ω ≈ '+(isFinite(q.wr)?'ω_r':'ωₙ')+' (Δ='+((q.w-tgt)/tgt*100).toFixed(1)+'%)':'Fuera de resonancia (Δ='+((q.w-tgt)/tgt*100).toFixed(1)+'% respecto a '+(isFinite(q.wr)?'ω_r':'ωₙ')+')';
+ return q}
+// physics
+function acc(tt,xx,vv){const {c,F}=eff(),w=2*Math.PI*P.f;return(F*Math.cos(w*tt)-c*vv-P.k*xx)/P.m}
+function step(h){const a1=acc(t,x,v),x2=x+h/2*v,v2=v+h/2*a1,a2=acc(t+h/2,x2,v2),x3=x+h/2*v2,v3=v+h/2*a2,a3=acc(t+h/2,x3,v3),x4=x+h*v3,v4=v+h*a3,a4=acc(t+h,x4,v4);
+ x+=h/6*(v+2*v2+2*v3+v4);v+=h/6*(a1+2*a2+2*a3+a4);t+=h}
+// draw
+const A=$('anim').getContext('2d'),G=$('plot').getContext('2d'),Rc=$('res').getContext('2d');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function drawAnim(q){const W=300,H=420,c=A;c.clearRect(0,0,W,H);const ink=css('--ink'),mut=css('--mut'),acc=css('--acc'),cy=css('--cy'),red=css('--red');
+ const y0=250,sc=38,top=60,xs=Math.max(-3.2,Math.min(3.2,x)),my=y0-xs*sc-30;
+ if(q.F>0&&Math.abs(q.w-(isFinite(q.wr)?q.wr:q.wn))/(isFinite(q.wr)?q.wr:q.wn)<.05){c.fillStyle=red;c.font='bold 15px system-ui';c.textAlign='center';c.fillText('⚠ RESONANCIA',150,24)}
+ c.fillStyle=mut;c.fillRect(40,top-8,220,8);
+ c.strokeStyle=mut;c.setLineDash([4,4]);c.beginPath();c.moveTo(20,y0);c.lineTo(280,y0);c.stroke();c.setLineDash([]);
+ c.fillStyle=mut;c.font='10px system-ui';c.textAlign='right';for(let i=-3;i<=3;i++){c.fillText(i,18,y0-i*sc+3)}
+ // spring
+ const sx=95,n=10,sy=top,ey=my;c.strokeStyle=acc;c.lineWidth=2;c.beginPath();c.moveTo(sx,sy);const seg=(ey-sy-16)/n;c.lineTo(sx,sy+8);for(let i=0;i<n;i++){c.lineTo(sx+(i%2?-14:14),sy+8+seg*(i+.5))}c.lineTo(sx,ey-8);c.lineTo(sx,ey);c.stroke();
+ // damper
+ const dx=190;c.strokeStyle=cy;c.strokeRect(dx-9,top,18,70);const py=Math.max(top+10,Math.min(top+60,top+35+(ey-220)*.3));c.beginPath();c.moveTo(dx,py);c.lineTo(dx,ey);c.stroke();c.fillStyle=cy;c.fillRect(dx-7,py-2,14,4);
+ c.fillStyle=mut;c.font='11px system-ui';c.textAlign='left';c.fillText('k',sx-30,top+60);c.fillStyle=cy;c.fillText('c',dx+14,top+40);
+ // mass
+ const mw=60+Math.min(40,Math.log10(P.m+1)*25);c.fillStyle=acc;c.fillRect(143-mw/2,my,mw,50);c.fillStyle='#fff';c.font='bold 13px system-ui';c.textAlign='center';c.fillText('m',143,my+22);c.font='10px system-ui';c.fillText(P.m+' kg',143,my+38);
+ if(q.F>0){const fa=Math.cos(q.w*t)*30;c.strokeStyle=red;c.fillStyle=red;c.lineWidth=2;c.beginPath();c.moveTo(143,my+50);c.lineTo(143,my+50+fa);c.stroke();c.fillText('F(t)',170,my+66)}
+ c.fillStyle=red;c.font='11px ui-monospace,monospace';c.textAlign='left';c.fillText('x='+x.toFixed(3)+' m',200,y0+16);
+ c.fillStyle=ink;c.font='bold 13px system-ui';c.textAlign='center';c.fillText(MODES[mode].replace('Libre','Libre').replace('no amortiguada','no amort.'),150,375);
+ c.fillStyle=mut;c.font='11px system-ui';c.fillText(q.c==0?'Sin amortiguamiento (ζ = 0)':q.z<1?'Subamortiguado (ζ < 1)':q.z==1?'Críticamente amortiguado':'Sobreamortiguado (ζ > 1)',150,395)}
+function drawPlot(){const W=760,H=420,c=G,L=55,Rr=20,T=34,B=45,pw=W-L-Rr,ph=H-T-B;c.clearRect(0,0,W,H);
+ const ink=css('--ink'),mut=css('--mut'),line=css('--line'),pl=css('--pl');
+ const win=10,t1=Math.max(win,t),t0=t1-win;let mx=1;for(const p of buf)mx=Math.max(mx,Math.abs(p[1]));mx=Math.ceil(mx*1.15);
+ const X=a=>L+(a-t0)/win*pw,Y=a=>T+ph/2-a/mx*ph/2;
+ c.fillStyle=pl;c.font='bold 13px system-ui';c.textAlign='center';c.fillText('Desplazamiento vs Tiempo',W/2,20);
+ c.strokeStyle=line;c.fillStyle=mut;c.font='11px system-ui';c.lineWidth=1;
+ for(let i=-mx;i<=mx;i++){c.beginPath();c.moveTo(L,Y(i));c.lineTo(L+pw,Y(i));c.stroke();c.textAlign='right';c.fillText(i,L-6,Y(i)+4)}
+ for(let a=Math.ceil(t0/2)*2;a<=t1;a+=2){c.beginPath();c.moveTo(X(a),T);c.lineTo(X(a),T+ph);c.stroke();c.textAlign='center';c.fillText(a,X(a),T+ph+16)}
+ c.strokeStyle=mut;c.setLineDash([5,4]);c.beginPath();c.moveTo(L,Y(0));c.lineTo(L+pw,Y(0));c.stroke();c.setLineDash([]);c.strokeRect(L,T,pw,ph);
+ c.fillStyle=ink;c.fillText('Tiempo (s)',L+pw/2,H-8);c.save();c.translate(14,T+ph/2);c.rotate(-Math.PI/2);c.fillText('x (m)',0,0);c.restore();
+ c.strokeStyle=pl;c.lineWidth=2;c.beginPath();let f=1;for(const p of buf){if(p[0]<t0)continue;const px=X(p[0]),py=Math.max(T,Math.min(T+ph,Y(p[1])));f?(c.moveTo(px,py),f=0):c.lineTo(px,py)}c.stroke();c.lineWidth=1}
+function drawRes(q){const W=1000,H=300,c=Rc,L=60,Rr=20,T=20,B=40,pw=W-L-Rr,ph=H-T-B;c.clearRect(0,0,W,H);
+ const mut=css('--mut'),line=css('--line'),acc=css('--acc'),red=css('--red'),cy=css('--cy'),ink=css('--ink');
+ const c0=(mode==0||mode==2)?1e-6*Math.sqrt(P.k*P.m):P.c,F=P.F0,wmax=2*q.wn;let mxA=0,pts=[];
+ for(let i=0;i<=400;i++){const w=wmax*i/400,a=F/Math.hypot(P.k-P.m*w*w,c0*w);pts.push([w,a]);mxA=Math.max(mxA,a)}
+ mxA=Math.min(mxA,F/P.k*40)*1.1;const X=w=>L+w/wmax*pw,Y=a=>T+ph-Math.min(a,mxA)/mxA*ph;
+ c.strokeStyle=line;c.fillStyle=mut;c.font='11px system-ui';c.textAlign='center';
+ for(let i=0;i<=8;i++){const w=wmax*i/8;c.beginPath();c.moveTo(X(w),T);c.lineTo(X(w),T+ph);c.stroke();c.fillText(w.toFixed(1),X(w),T+ph+14)}
+ c.textAlign='right';for(let i=0;i<=4;i++){const a=mxA*i/4;c.beginPath();c.moveTo(L,Y(a));c.lineTo(L+pw,Y(a));c.stroke();c.fillText(a.toFixed(2),L-6,Y(a)+4)}
+ c.fillStyle=ink;c.textAlign='center';c.fillText('Frecuencia de la fuerza ω (rad/s)',L+pw/2,H-6);c.save();c.translate(14,T+ph/2);c.rotate(-Math.PI/2);c.fillText('Amplitud (m)',0,0);c.restore();
+ c.strokeStyle=acc;c.lineWidth=2;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.stroke();c.lineWidth=1;
+ const V=(w,col,lab,dy)=>{if(!isFinite(w)||w>wmax)return;c.strokeStyle=col;c.fillStyle=col;c.setLineDash([5,4]);c.beginPath();c.moveTo(X(w),T);c.lineTo(X(w),T+ph);c.stroke();c.setLineDash([]);c.textAlign='left';c.fillText(lab,X(w)+4,T+12+dy)};
+ V(q.wn,cy,'ωₙ',0);V(q.wd,'#c28a00','ω_d',14);V(q.wr,'#9a5bd6','ω_r',28);
+ if(q.F>0){const a=F/Math.hypot(P.k-P.m*q.w*q.w,q.c*q.w);c.fillStyle=red;c.beginPath();c.arc(X(q.w),Y(a),6,0,7);c.fill();c.textAlign='left';c.fillText('ω fuerza',X(q.w)+8,Y(a)-8)}}
+// loop
+let last=performance.now(),acc_=0,uit=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(run){let adv=dt*+$('spd').value;const h=.002;while(adv>0){const s=Math.min(h,adv);step(s);adv-=s;if(t-lastS>=.02){buf.push([t,x]);lastS=t}}
+  if(buf.length>1000)buf=buf.filter(p=>p[0]>t-11);}
+ const q=calc();drawAnim(q);drawPlot();drawRes(q);if((uit+=dt)>.15){uit=0;ui()}requestAnimationFrame(loop)}
+reset();ui();requestAnimationFrame(loop);
+</script></body></html>
